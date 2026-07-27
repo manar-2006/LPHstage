@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif,
+    system-ui, sans-serif;
+
+  --color-ink-950: #0f1e24;
+  --color-ink-900: #16262d;
+  --color-ink-800: #1e343c;
+  --color-ink-700: #2b4750;
+
+  --color-brand-700: #0b6b4d;
+  --color-brand-600: #0e7c5a;
+  --color-brand-500: #129169;
+  --color-brand-100: #dcf5ea;
+  --color-brand-50: #f0faf5;
+
+  --color-danger-600: #d32f2f;
+  --color-danger-500: #e03e3e;
+  --color-danger-100: #fbdede;
+
+  --color-warn-500: #ea8a1e;
+  --color-warn-100: #fdecd2;
+
+  --color-info-600: #1d4ed8;
+  --color-info-100: #dbeafe;
+
+  --color-canvas: #f4f6f6;
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink-950);
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #d5dbdb;
+  border-radius: 999px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
