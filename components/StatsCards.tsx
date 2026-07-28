@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardList, CalendarClock, AlertTriangle, CheckCircle2, TrendingUp } from "lucide-react";
-import { Task } from "@/lib/types";
+import { Task, UserRole } from "@/lib/types";
 
 const ICONS = {
   total: { Icon: ClipboardList, bg: "bg-info-100", fg: "text-info-600" },
@@ -21,45 +21,50 @@ export type StatKey = "total" | "due" | "overdue" | "completed";
 
 export default function StatsCards({
   tasks,
+  currentRole = "admin",
   activeStat,
   onSelectStat,
 }: {
   tasks: Task[];
+  currentRole?: UserRole;
   activeStat?: StatKey | null;
   onSelectStat?: (key: StatKey) => void;
 }) {
+  const isAdmin = currentRole === "admin";
   const totalCount = tasks.length;
   const dueCount = tasks.filter((t) => t.due.urgent || t.due.label.toLowerCase().includes("today")).length;
   const overdueCount = tasks.filter((t) => t.due.urgent && t.status !== "done").length;
   const completedCount = tasks.filter((t) => t.status === "done").length;
 
+  const scopeLabel = isAdmin ? "Global Équipe" : "Personnel";
+
   const stats: { key: StatKey; label: string; value: string; hint: string; hintTone: "up" | "down" | "neutral" }[] = [
     {
       key: "total",
-      label: "TOTAL TASKS",
+      label: isAdmin ? "TOTAL TASKS (TEAM)" : "MES TÂCHES",
       value: totalCount.toString(),
-      hint: `${totalCount} active tasks`,
+      hint: `${totalCount} ${scopeLabel}`,
       hintTone: "up",
     },
     {
       key: "due",
       label: "DUE TODAY",
       value: dueCount.toString().padStart(2, "0"),
-      hint: `${tasks.filter((t) => t.priority === "high" && t.status !== "done").length} High Priority`,
+      hint: `${tasks.filter((t) => t.priority === "high" && t.status !== "done").length} Priorités`,
       hintTone: "neutral",
     },
     {
       key: "overdue",
       label: "OVERDUE",
       value: overdueCount.toString().padStart(2, "0"),
-      hint: overdueCount > 0 ? "High Alert" : "All clear",
+      hint: overdueCount > 0 ? "Urgent" : "À jour",
       hintTone: overdueCount > 0 ? "down" : "up",
     },
     {
       key: "completed",
       label: "COMPLETED",
       value: completedCount.toString(),
-      hint: totalCount > 0 ? `${Math.round((completedCount / totalCount) * 100)}% Complete` : "0%",
+      hint: totalCount > 0 ? `${Math.round((completedCount / totalCount) * 100)}% Complété` : "0%",
       hintTone: "up",
     },
   ];

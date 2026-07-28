@@ -6,6 +6,44 @@ export type SegmentTone = "partner" | "prospect" | "neutral";
 
 export type SourceType = "email" | "call" | "field" | "system";
 
+export type UserRole = "admin" | "staff" | "commercial";
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  initials: string;
+  role: UserRole;
+  roleLabel: string;
+  email: string;
+}
+
+export const USERS: Record<UserRole, UserProfile> = {
+  admin: {
+    id: "u_admin",
+    name: "Marie N.",
+    initials: "MN",
+    role: "admin",
+    roleLabel: "Admin",
+    email: "marie.n@lph-portal.org",
+  },
+  staff: {
+    id: "u_staff",
+    name: "Thomas B.",
+    initials: "TB",
+    role: "staff",
+    roleLabel: "Staff",
+    email: "thomas.b@lph-portal.org",
+  },
+  commercial: {
+    id: "u_commercial",
+    name: "Sophie L.",
+    initials: "SL",
+    role: "commercial",
+    roleLabel: "Commercial",
+    email: "sophie.l@lph-portal.org",
+  },
+};
+
 export interface ChecklistItem {
   id: string;
   label: string;

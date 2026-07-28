@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Calendar, Bell, UserPlus, Repeat2, Plus, ChevronDown, Check } from "lucide-react";
-import { Priority, TaskStatus, SourceType, SegmentTone } from "@/lib/types";
+import { X, Calendar, Bell, UserPlus, Repeat2, Plus, ChevronDown, Check, Lock } from "lucide-react";
+import { Priority, TaskStatus, SourceType, SegmentTone, UserRole, USERS } from "@/lib/types";
 
 export interface CreateTaskData {
   title: string;
@@ -28,12 +28,17 @@ const ORG_OPTIONS = [
 ];
 
 export default function CreateTaskModal({
+  currentRole = "admin",
   onClose,
   onCreate,
 }: {
+  currentRole?: UserRole;
   onClose: () => void;
   onCreate: (data: CreateTaskData) => void;
 }) {
+  const currentUser = USERS[currentRole];
+  const isAdmin = currentRole === "admin";
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("medium");
@@ -45,7 +50,7 @@ export default function CreateTaskModal({
   const [isCustomOrg, setIsCustomOrg] = useState(false);
   const [dueDate, setDueDate] = useState("");
   const [recurring, setRecurring] = useState(false);
-  const [assigneeName, setAssigneeName] = useState("");
+  const [assigneeName, setAssigneeName] = useState(isAdmin ? "" : currentUser.name);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -64,6 +69,7 @@ export default function CreateTaskModal({
   function handleSubmit() {
     if (!title.trim()) return;
     const finalOrg = selectedOrgName.trim() || "Organisation Générale";
+    const finalAssignee = isAdmin ? (assigneeName.trim() || undefined) : currentUser.name;
     
     onCreate({
       title: title.trim(),
@@ -77,7 +83,7 @@ export default function CreateTaskModal({
       sourceLabel: sourceType === "call" ? "Appel" : sourceType === "email" ? "Email entrant" : sourceType === "field" ? "Activité terrain" : "Interne",
       dueDate: dueDate ? `Échéance: ${dueDate}` : "Sans échéance",
       recurring,
-      assigneeName: assigneeName.trim() || undefined,
+      assigneeName: finalAssignee,
     });
   }
 
@@ -92,12 +98,12 @@ export default function CreateTaskModal({
               Créer une nouvelle tâche
             </h2>
             <p className="text-sm text-ink-700/50">
-              Saisissez les détails de l&apos;action à coordonner.
+              Saisissez les détails de l&apos;action à coordonner ({currentUser.roleLabel}).
             </p>
           </div>
           <button
             onClick={onClose}
-            className="text-ink-700/40 hover:text-ink-950 p-1 rounded-lg transition-colors"
+            className="text-ink-700/40 hover:text-ink-950 p-1 rounded-lg transition-colors cursor-pointer"
           >
             <X size={20} />
           </button>
@@ -333,24 +339,31 @@ export default function CreateTaskModal({
             </div>
           </div>
 
-          {/* Assigné à */}
+          {/* Assigné à (Conditional by role) */}
           <div>
             <label className="block text-[11px] font-semibold tracking-wide text-ink-700/50 mb-1.5">
               ASSIGNÉ À
             </label>
-            <div className="relative">
-              <UserPlus
-                size={15}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-700/30"
-              />
-              <input
-                type="text"
-                value={assigneeName}
-                onChange={(e) => setAssigneeName(e.target.value)}
-                placeholder="Ex: Marie N."
-                className="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-lg border border-black/10 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 placeholder:text-ink-700/30"
-              />
-            </div>
+            {isAdmin ? (
+              <div className="relative">
+                <UserPlus
+                  size={15}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-700/30"
+                />
+                <input
+                  type="text"
+                  value={assigneeName}
+                  onChange={(e) => setAssigneeName(e.target.value)}
+                  placeholder="Ex: Thomas B., Sophie L..."
+                  className="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-lg border border-black/10 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 placeholder:text-ink-700/30"
+                />
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-black/10 bg-black/[0.03] text-sm text-ink-800 font-medium">
+                <Lock size={14} className="text-ink-700/50" />
+                <span>{currentUser.name} (Automatiquement vous-même)</span>
+              </div>
+            )}
           </div>
 
           {/* Récurrent */}
@@ -383,7 +396,7 @@ export default function CreateTaskModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 rounded-xl border border-black/10 text-sm font-semibold text-ink-800 hover:bg-black/[0.03] transition-colors"
+            className="flex-1 py-3 rounded-xl border border-black/10 text-sm font-semibold text-ink-800 hover:bg-black/[0.03] transition-colors cursor-pointer"
           >
             Annuler
           </button>
@@ -391,7 +404,7 @@ export default function CreateTaskModal({
             type="button"
             onClick={handleSubmit}
             disabled={!title.trim()}
-            className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors shadow-xs"
+            className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors shadow-xs cursor-pointer"
           >
             <Plus size={16} />
             Créer la tâche

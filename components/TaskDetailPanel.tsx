@@ -5,7 +5,7 @@ import {
   X, Mail, Phone, MapPin, Settings2, Building2, Calendar,
   Trash2, Repeat2, Plus, Check, Edit3, Save, ChevronDown,
 } from "lucide-react";
-import { Task, SourceType, TaskStatus, Priority, STATUS_META } from "@/lib/types";
+import { Task, SourceType, TaskStatus, Priority, STATUS_META, UserRole } from "@/lib/types";
 
 const SOURCE_ICON: Record<SourceType, typeof Mail> = {
   email: Mail,
@@ -24,6 +24,7 @@ const PRIORITY_OPTIONS: Priority[] = ["high", "medium", "low"];
 
 export default function TaskDetailPanel({
   task,
+  currentRole = "admin",
   onClose,
   onToggleChecklistItem,
   onAddChecklistItem,
@@ -35,6 +36,7 @@ export default function TaskDetailPanel({
   onDelete,
 }: {
   task: Task;
+  currentRole?: UserRole;
   onClose: () => void;
   onToggleChecklistItem: (taskId: string, itemId: string) => void;
   onAddChecklistItem?: (taskId: string, label: string) => void;
@@ -45,6 +47,7 @@ export default function TaskDetailPanel({
   onUpdateTask?: (taskId: string, updates: Partial<Pick<Task, "title" | "description" | "priority">>) => void;
   onDelete: (taskId: string) => void;
 }) {
+  const isAdmin = currentRole === "admin";
   const SourceIcon = SOURCE_ICON[task.source.type];
   const isDone = task.status === "done";
 
@@ -467,14 +470,17 @@ export default function TaskDetailPanel({
             >
               {isDone ? "Terminé ✓" : "Marquer comme Terminé"}
             </button>
-            <button
-              type="button"
-              onClick={() => onDelete(task.id)}
-              className="w-12 h-12 rounded-xl border border-danger-100 text-danger-600 hover:bg-danger-100/50 flex items-center justify-center shrink-0 transition-colors"
-              title="Supprimer la tâche"
-            >
-              <Trash2 size={18} />
-            </button>
+            {/* Only Admin can delete tasks */}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onDelete(task.id)}
+                className="w-12 h-12 rounded-xl border border-danger-100 text-danger-600 hover:bg-danger-100/50 flex items-center justify-center shrink-0 transition-colors"
+                title="Supprimer la tâche"
+              >
+                <Trash2 size={18} />
+              </button>
+            )}
           </div>
         </div>
       </aside>

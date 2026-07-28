@@ -10,9 +10,15 @@ import KanbanBoard from "@/components/KanbanBoard";
 import TaskDetailPanel from "@/components/TaskDetailPanel";
 import CreateTaskModal from "@/components/CreateTaskModal";
 import { initialTasks } from "@/lib/mock-data";
-import { Task, TaskStatus, Priority } from "@/lib/types";
+import { Task, TaskStatus, Priority, UserProfile } from "@/lib/types";
+import { getAuthenticatedUser } from "@/lib/session";
 
 export default function Home() {
+  // ── Authenticated User Session ───────────────────────────────────────────
+  // Role and permissions are automatically derived from the authenticated session
+  const [currentUser] = useState<UserProfile>(() => getAuthenticatedUser());
+  const activeRole = currentUser.role;
+
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -21,6 +27,7 @@ export default function Home() {
 
   // ── Filter State ──────────────────────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState("");
+  const [userFilter, setUserFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "all">("all");
   const [priorityFilter, setPriorityFilter] = useState<Priority | "all">("all");
   const [orgFilter, setOrgFilter] = useState<string>("all");
@@ -29,6 +36,7 @@ export default function Home() {
 
   function resetFilters() {
     setSearchQuery("");
+    setUserFilter("all");
     setStatusFilter("all");
     setPriorityFilter("all");
     setOrgFilter("all");
@@ -55,7 +63,6 @@ export default function Home() {
       setDueFilter("all");
       return;
     }
-
     setActiveStat(key);
     if (key === "total") {
       setStatusFilter("all");
@@ -72,20 +79,41 @@ export default function Home() {
     }
   }
 
-  // Extract unique orgs & segments for dropdowns
+  // ── Role-scoped base tasks ────────────────────────────────────────────────
+  // Admin: View all tasks across the organization
+  // Staff & Commercial: Automatically display only tasks assigned to themselves (assignedUser == currentUser)
+  const roleScopedTasks = useMemo(() => {
+    if (activeRole === "admin") return tasks;
+    return tasks.filter((t) => t.assignee?.name === currentUser.name);
+  }, [tasks, activeRole, currentUser.name]);
+
+  // ── Filter dropdown options derived from role scope ──────────────────────
+  const availableUsers = useMemo(() => {
+    return Array.from(
+      new Set(roleScopedTasks.map((t) => t.assignee?.name).filter(Boolean))
+    ).sort() as string[];
+  }, [roleScopedTasks]);
+
   const availableOrgs = useMemo(() => {
-    return Array.from(new Set(tasks.map((t) => t.org))).sort();
-  }, [tasks]);
+    return Array.from(new Set(roleScopedTasks.map((t) => t.org))).sort();
+  }, [roleScopedTasks]);
 
   const availableSegments = useMemo(() => {
-    return Array.from(new Set(tasks.map((t) => t.segment.label))).sort();
-  }, [tasks]);
+    return Array.from(
+      new Set(roleScopedTasks.map((t) => t.segment.label))
+    ).sort();
+  }, [roleScopedTasks]);
 
-  // ── Filter tasks ─────────────────────────────────────────────────────────
+  // ── Apply active user filters on top of role scope ───────────────────────
   const filteredTasks = useMemo(() => {
-    let result = tasks;
+    let result = roleScopedTasks;
 
-    // Search query: title, org, description, code, tags, segment label, assignee name
+    // Admin-only: Assigned User filter
+    if (activeRole === "admin" && userFilter !== "all") {
+      result = result.filter((t) => t.assignee?.name === userFilter);
+    }
+
+    // Full-text search
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       result = result.filter(
@@ -101,27 +129,27 @@ export default function Home() {
       );
     }
 
-    // Status filter
+    // Status
     if (statusFilter !== "all") {
       result = result.filter((t) => t.status === statusFilter);
     }
 
-    // Priority filter
+    // Priority
     if (priorityFilter !== "all") {
       result = result.filter((t) => t.priority === priorityFilter);
     }
 
-    // Organization filter
+    // Organisation
     if (orgFilter !== "all") {
       result = result.filter((t) => t.org === orgFilter);
     }
 
-    // Segment filter
+    // Segment
     if (segmentFilter !== "all") {
       result = result.filter((t) => t.segment.label === segmentFilter);
     }
 
-    // Due filter
+    // Due
     if (dueFilter !== "all") {
       if (dueFilter === "urgent") {
         result = result.filter((t) => t.due.urgent);
@@ -132,7 +160,9 @@ export default function Home() {
 
     return result;
   }, [
-    tasks,
+    roleScopedTasks,
+    activeRole,
+    userFilter,
     searchQuery,
     statusFilter,
     priorityFilter,
@@ -198,6 +228,8 @@ export default function Home() {
   }
 
   function deleteTask(taskId: string) {
+    // Permission check: only admin or assigned owner can delete
+    if (activeRole !== "admin") return;
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
     setSelectedTaskId(null);
   }
@@ -222,14 +254,16 @@ export default function Home() {
   }
 
   function createTask(data: import("@/components/CreateTaskModal").CreateTaskData) {
-    const initials = data.assigneeName
-      ? data.assigneeName
-          .split(" ")
-          .map((n) => n[0])
-          .join("")
-          .toUpperCase()
-          .slice(0, 2)
-      : undefined;
+    const assigneeName = activeRole === "admin"
+      ? (data.assigneeName || currentUser.name)
+      : currentUser.name;
+
+    const initials = assigneeName
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
 
     const newTask: Task = {
       id: `t${Date.now()}`,
@@ -243,7 +277,7 @@ export default function Home() {
       source: { type: data.sourceType, label: data.sourceLabel },
       due: { label: data.dueDate, urgent: data.priority === "high" },
       recurring: data.recurring ? { enabled: true, cadence: "Répéter mensuellement" } : undefined,
-      assignee: data.assigneeName ? { name: data.assigneeName, initials: initials || "MN" } : undefined,
+      assignee: { name: assigneeName, initials },
     };
     setTasks((prev) => [newTask, ...prev]);
     setIsCreateOpen(false);
@@ -254,14 +288,22 @@ export default function Home() {
       <Sidebar activeNav={activeNav} onSelectNav={handleSelectNav} />
 
       <main className="flex-1 min-w-0 px-5 sm:px-8 py-6">
-        <TopHeader searchQuery={searchQuery} onSearch={setSearchQuery} />
-        
+        {/* Header — displays authenticated user avatar & info without role switcher dropdown */}
+        <TopHeader
+          searchQuery={searchQuery}
+          onSearch={setSearchQuery}
+          currentUser={currentUser}
+        />
+
+        {/* Dashboard KPIs — automatically aggregates global team stats for Admin, or personal stats for Staff/Commercial */}
         <StatsCards
-          tasks={tasks}
+          tasks={roleScopedTasks}
+          currentRole={activeRole}
           activeStat={activeStat}
           onSelectStat={handleSelectStat}
         />
 
+        {/* Create Task Button */}
         <button
           onClick={() => setIsCreateOpen(true)}
           className="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold py-3.5 rounded-xl mb-6 transition-colors shadow-xs cursor-pointer"
@@ -270,7 +312,12 @@ export default function Home() {
           Créer une tâche
         </button>
 
+        {/* FiltersBar — Admin sees Assigned User filter; Staff/Commercial see personal view badge */}
         <FiltersBar
+          currentRole={activeRole}
+          userFilter={userFilter}
+          onUserFilter={(u) => { setUserFilter(u); setActiveStat(null); }}
+          availableUsers={availableUsers}
           statusFilter={statusFilter}
           onStatusFilter={(st) => { setStatusFilter(st); setActiveStat(null); }}
           priorityFilter={priorityFilter}
@@ -283,10 +330,11 @@ export default function Home() {
           onDueFilter={(d) => { setDueFilter(d); setActiveStat(null); }}
           availableOrgs={availableOrgs}
           availableSegments={availableSegments}
-          totalCount={tasks.length}
+          totalCount={roleScopedTasks.length}
           filteredCount={filteredTasks.length}
         />
 
+        {/* Kanban Board */}
         <KanbanBoard
           tasks={filteredTasks}
           onOpenTask={(t) => setSelectedTaskId(t.id)}
@@ -295,9 +343,11 @@ export default function Home() {
         />
       </main>
 
+      {/* Task Detail Side Panel */}
       {selectedTask && (
         <TaskDetailPanel
           task={selectedTask}
+          currentRole={activeRole}
           onClose={() => setSelectedTaskId(null)}
           onToggleChecklistItem={toggleChecklistItem}
           onAddChecklistItem={addChecklistItem}
@@ -310,8 +360,10 @@ export default function Home() {
         />
       )}
 
+      {/* Create Task Modal */}
       {isCreateOpen && (
         <CreateTaskModal
+          currentRole={activeRole}
           onClose={() => setIsCreateOpen(false)}
           onCreate={createTask}
         />

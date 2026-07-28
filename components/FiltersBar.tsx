@@ -1,10 +1,14 @@
 "use client";
 
-import { SlidersHorizontal, ChevronDown, X, RotateCcw } from "lucide-react";
-import { TaskStatus, Priority } from "@/lib/types";
+import { SlidersHorizontal, ChevronDown, X, RotateCcw, UserCheck, ShieldCheck, Lock } from "lucide-react";
+import { TaskStatus, Priority, UserRole, USERS } from "@/lib/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface FiltersBarProps {
+  currentRole: UserRole;
+  userFilter: string;
+  onUserFilter: (user: string) => void;
+  availableUsers: string[];
   statusFilter: TaskStatus | "all";
   onStatusFilter: (status: TaskStatus | "all") => void;
   priorityFilter: Priority | "all";
@@ -19,8 +23,6 @@ export interface FiltersBarProps {
   availableSegments: string[];
   totalCount?: number;
   filteredCount?: number;
-  activeQuickFilter?: string | null;
-  onQuickFilter?: (filter: string | null) => void;
 }
 
 // ── Dropdown options ─────────────────────────────────────────────────────────
@@ -51,19 +53,15 @@ function FilterPillSelect<T extends string>({
   label,
   value,
   options,
-  dots,
   onChange,
 }: {
   id: string;
   label: string;
   value: T;
   options: { value: T; label: string }[];
-  dots?: React.ReactNode;
   onChange: (v: T) => void;
 }) {
   const isActive = value !== "all";
-  const selectedOption = options.find((o) => o.value === value);
-  const displayLabel = isActive ? selectedOption?.label ?? value : label;
 
   return (
     <div className="relative inline-flex items-center shrink-0">
@@ -136,6 +134,10 @@ function ActiveChip({ label, onRemove }: { label: string; onRemove: () => void }
 
 // ── Main FiltersBar Component ────────────────────────────────────────────────
 export default function FiltersBar({
+  currentRole,
+  userFilter,
+  onUserFilter,
+  availableUsers,
   statusFilter,
   onStatusFilter,
   priorityFilter,
@@ -151,7 +153,11 @@ export default function FiltersBar({
   totalCount,
   filteredCount,
 }: FiltersBarProps) {
+  const isAdmin = currentRole === "admin";
+  const currentUser = USERS[currentRole];
+
   const activeCount =
+    (isAdmin && userFilter !== "all" ? 1 : 0) +
     (statusFilter !== "all" ? 1 : 0) +
     (priorityFilter !== "all" ? 1 : 0) +
     (orgFilter !== "all" ? 1 : 0) +
@@ -159,12 +165,18 @@ export default function FiltersBar({
     (dueFilter !== "all" ? 1 : 0);
 
   function clearAll() {
+    if (isAdmin) onUserFilter("all");
     onStatusFilter("all");
     onPriorityFilter("all");
     onOrgFilter("all");
     onSegmentFilter("all");
     onDueFilter("all");
   }
+
+  const userOptions = [
+    { value: "all", label: "Tous les utilisateurs" },
+    ...availableUsers.map((u) => ({ value: u, label: u })),
+  ];
 
   const orgOptions = [
     { value: "all", label: "Toutes les organisations" },
@@ -205,6 +217,41 @@ export default function FiltersBar({
           )}
         </button>
 
+        {/* ADMIN ONLY: Assigned User Filter */}
+        {isAdmin ? (
+          <FilterPillSelect
+            id="filter-assigned-user"
+            label="Utilisateur assigné"
+            value={userFilter}
+            options={userOptions}
+            onChange={onUserFilter}
+          />
+        ) : (
+          /* STAFF / COMMERCIAL: View Badge */
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-black/[0.04] text-ink-700 border border-black/10">
+            <Lock size={12} className="text-ink-700/60" />
+            Vue personnelle : {currentUser.name}
+          </span>
+        )}
+
+        {/* Organisation */}
+        <FilterPillSelect
+          id="filter-organisation"
+          label="Organisation"
+          value={orgFilter}
+          options={orgOptions}
+          onChange={onOrgFilter}
+        />
+
+        {/* Segment */}
+        <FilterPillSelect
+          id="filter-segment"
+          label="Segment (C1/C2)"
+          value={segmentFilter}
+          options={segmentOptions}
+          onChange={onSegmentFilter}
+        />
+
         {/* Statut */}
         <FilterPillSelect
           id="filter-statut"
@@ -221,24 +268,6 @@ export default function FiltersBar({
           value={priorityFilter}
           options={PRIORITY_OPTIONS}
           onChange={onPriorityFilter}
-        />
-
-        {/* Organisation */}
-        <FilterPillSelect
-          id="filter-organisation"
-          label="Organisation"
-          value={orgFilter}
-          options={orgOptions}
-          onChange={onOrgFilter}
-        />
-
-        {/* Segment */}
-        <FilterPillSelect
-          id="filter-segment"
-          label="Segment"
-          value={segmentFilter}
-          options={segmentOptions}
-          onChange={onSegmentFilter}
         />
 
         {/* Échéance */}
@@ -262,6 +291,9 @@ export default function FiltersBar({
             </span>
           )}
 
+          {isAdmin && userFilter !== "all" && (
+            <ActiveChip label={`Assigné: ${userFilter}`} onRemove={() => onUserFilter("all")} />
+          )}
           {statusFilter !== "all" && statusLabel && (
             <ActiveChip label={`Statut: ${statusLabel}`} onRemove={() => onStatusFilter("all")} />
           )}
